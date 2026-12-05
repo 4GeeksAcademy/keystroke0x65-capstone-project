@@ -1,0 +1,595 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#2B1D0E" />
+    <title>TrackFlow Backoffice</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      // TrackFlow brand tokens (same values as uis/website/src/styles/index.css).
+      tailwind.config = {
+        theme: {
+          extend: {
+            colors: { ink: '#2B1D0E', cream: '#FFF8E7', kraft: '#C9965F', paper: '#F5E9D0', signal: '#FFFF46', stamp: '#C8102E' },
+            fontFamily: { sans: ['Archivo', 'system-ui', 'sans-serif'], mono: ['"IBM Plex Mono"', 'ui-monospace', 'monospace'] },
+          },
+        },
+      };
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/typescript@5.7.3/lib/typescript.js"></script>
+    <style>
+      :root { color-scheme: light; }
+      body { background: #FFF8E7; font-variation-settings: 'wdth' 100; }
+      .wide { font-stretch: 118%; }
+      .field { margin-top: .375rem; width: 100%; border: 1.5px solid #C9965F; border-radius: 10px; background: #fff; padding: .55rem .75rem; font-size: .875rem; color: #2B1D0E; }
+      select.field, input.field { height: 2.5rem; }
+      .field:focus, .btn:focus-visible, .tab:focus-visible, .pick:focus-visible, .console-input:focus { outline: 3px solid #C8102E; outline-offset: 2px; }
+      .console .pick:focus-visible, .console-input:focus, .console .btn:focus-visible { outline-color: #FFFF46; }
+      .label { font-size: .8125rem; font-weight: 600; color: #2B1D0E; }
+      .btn { border-radius: 10px; padding: .6rem 1rem; font-size: .875rem; font-weight: 700; transition: background-color .15s; }
+      .btn-primary { background: #C8102E; color: #fff; }
+      .btn-primary:hover { background: #A00D25; }
+      .btn-quiet { border: 1.5px solid #2B1D0E; color: #2B1D0E; background: transparent; }
+      .btn-quiet:hover { background: #2B1D0E; color: #FFF8E7; }
+      .tab { position: relative; border-radius: 10px 10px 0 0; padding: .65rem 1.1rem; font-size: .9rem; font-weight: 650; color: #6B5236; border: 1.5px solid transparent; border-bottom: 0; }
+      .tab:hover { color: #2B1D0E; }
+      .tab[aria-selected="true"] { background: #fff; color: #2B1D0E; border-color: #C9965F; margin-bottom: -1.5px; }
+      .tab .dot { position: absolute; top: .45rem; right: .4rem; width: .45rem; height: .45rem; border-radius: 99px; background: #C8102E; display: none; }
+      .tab.updated .dot { display: block; }
+      .grid-table { width: 100%; border-collapse: collapse; font-size: .8125rem; }
+      .grid-table th { text-align: left; font-weight: 650; color: #6B5236; padding: .45rem .6rem; border-bottom: 1.5px solid #C9965F; white-space: nowrap; }
+      .grid-table td { padding: .5rem .6rem; border-bottom: 1px solid #EEDFC4; vertical-align: top; }
+      .grid-table .num { text-align: right; font-family: 'IBM Plex Mono', monospace; font-variant-numeric: tabular-nums; }
+      .grid-table tr.win td { background: #FFFF46; }
+      .badge { display: inline-block; border-radius: 6px; padding: .1rem .45rem; font-size: .75rem; font-weight: 650; white-space: nowrap; }
+    </style>
+  </head>
+  <body class="min-h-screen font-sans text-ink antialiased">
+    <!-- Console: mirrors the CLI prompt and its numbered quick picks. -->
+    <header class="console bg-ink text-cream">
+      <div class="mx-auto flex max-w-[1400px] flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 pt-4">
+        <div class="flex items-center gap-3">
+          <span class="grid h-9 w-9 place-items-center rounded-lg bg-signal font-mono text-sm font-semibold text-ink" aria-hidden="true">TF</span>
+          <div>
+            <h1 class="wide text-lg font-extrabold leading-tight">TrackFlow Backoffice</h1>
+            <p class="text-xs text-kraft">Warehouse and carrier tools for Los Angeles and Zaragoza</p>
+          </div>
+        </div>
+        <p class="font-mono text-xs text-kraft"><span id="product-count" class="text-cream">–</span> products, <span id="carrier-count" class="text-cream">–</span> carriers, <span id="shipment-count" class="text-cream">–</span> shipments</p>
+        <div id="status" class="inline-flex items-center gap-2 rounded-full border border-kraft/50 px-3 py-1.5 text-sm font-semibold" role="status" aria-live="polite">
+          <span class="h-2 w-2 rounded-full bg-kraft"></span> Connecting…
+        </div>
+      </div>
+
+      <div class="mx-auto max-w-[1400px] px-5 pb-4 pt-4">
+        <form id="command-form" class="flex items-center gap-2 rounded-xl border border-kraft/60 bg-black/20 py-1.5 pl-4 pr-1.5">
+          <label for="command-input" class="shrink-0 font-mono text-sm font-semibold text-signal">trackflow&gt;</label>
+          <input id="command-input" autocomplete="off" spellcheck="false" class="console-input min-w-0 flex-1 rounded-md bg-transparent py-1.5 font-mono text-sm text-cream placeholder:text-kraft/80" placeholder="type a command, or click a quick pick below" />
+          <button class="btn btn-primary" type="submit">Run</button>
+        </form>
+        <p id="command-error" class="mt-2 hidden rounded-md bg-stamp px-3 py-1.5 text-sm text-white" role="alert"></p>
+        <div class="mt-3 flex flex-wrap items-center gap-2" aria-label="Quick picks (same numbers as the CLI)">
+          <span class="mr-1 text-xs text-kraft">Quick picks, same numbers in the CLI:</span>
+          <!-- Keep in step with QUICK_PICKS in src/cli/help.ts (tests/page.test.ts checks it). -->
+          <button type="button" class="pick rounded-lg border border-kraft/50 px-2.5 py-1 text-left font-mono text-xs hover:border-signal hover:text-signal" data-pick="inventory --low-stock"><span class="text-signal">1</span> inventory --low-stock</button>
+          <button type="button" class="pick rounded-lg border border-kraft/50 px-2.5 py-1 text-left font-mono text-xs hover:border-signal hover:text-signal" data-pick="search sku SHOE-BLK-42"><span class="text-signal">2</span> search sku SHOE-BLK-42</button>
+          <button type="button" class="pick rounded-lg border border-kraft/50 px-2.5 py-1 text-left font-mono text-xs hover:border-signal hover:text-signal" data-pick="compare SH-2024-8821"><span class="text-signal">3</span> compare SH-2024-8821</button>
+          <button type="button" class="pick rounded-lg border border-kraft/50 px-2.5 py-1 text-left font-mono text-xs hover:border-signal hover:text-signal" data-pick="report value"><span class="text-signal">4</span> report value</button>
+          <button type="button" class="pick rounded-lg border border-kraft/50 px-2.5 py-1 text-left font-mono text-xs hover:border-signal hover:text-signal" data-pick="report top --n 3"><span class="text-signal">5</span> report top --n 3</button>
+          <button type="button" class="pick rounded-lg border border-kraft/50 px-2.5 py-1 text-left font-mono text-xs hover:border-signal hover:text-signal" data-pick="validate carrier CAR-SEUR"><span class="text-signal">6</span> validate carrier CAR-SEUR</button>
+        </div>
+      </div>
+    </header>
+
+    <div class="mx-auto grid max-w-[1400px] gap-6 px-5 py-6 xl:grid-cols-[minmax(0,1fr)_360px]">
+      <main>
+        <div class="flex flex-wrap gap-1 border-b-[1.5px] border-kraft" role="tablist" aria-label="Tools">
+          <button class="tab" role="tab" data-tab="inventory" aria-controls="panel-inventory" aria-selected="true">Inventory<span class="dot"></span></button>
+          <button class="tab" role="tab" data-tab="search" aria-controls="panel-search" aria-selected="false">Search<span class="dot"></span></button>
+          <button class="tab" role="tab" data-tab="carriers" aria-controls="panel-carriers" aria-selected="false">Carriers<span class="dot"></span></button>
+          <button class="tab" role="tab" data-tab="reports" aria-controls="panel-reports" aria-selected="false">Reports<span class="dot"></span></button>
+          <button class="tab" role="tab" data-tab="validation" aria-controls="panel-validation" aria-selected="false">Validate<span class="dot"></span></button>
+        </div>
+
+        <section id="panel-inventory" data-panel="inventory" role="tabpanel" class="rounded-b-xl rounded-tr-xl border-[1.5px] border-t-0 border-kraft bg-white p-5">
+          <p class="mb-4 text-sm text-[#6B5236]">Filter the product list and sort it by stock. The filters combine. Leave a price empty for no limit.</p>
+          <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:items-end">
+            <label class="label">Warehouse<select id="warehouse-filter" class="field"><option value="">All warehouses</option><option>Los Angeles</option><option>Zaragoza</option></select></label>
+            <label class="label">Category<select id="category-filter" class="field"><option value="">All categories</option><option>Fashion</option><option>Electronics</option><option>Cosmetics</option><option>Home</option><option>Other</option></select></label>
+            <label class="label">Min price ($)<input id="min-price" type="number" min="0" step="any" inputmode="decimal" class="field font-mono" placeholder="0" /></label>
+            <label class="label">Max price ($)<input id="max-price" type="number" min="0" step="any" inputmode="decimal" class="field font-mono" placeholder="any" /></label>
+            <label class="label">Sort by stock<select id="stock-sort" class="field"><option value="">As listed</option><option value="asc">Lowest first</option><option value="desc">Highest first</option></select></label>
+            <label class="label flex items-center gap-2 pb-2.5"><input id="low-stock-only" type="checkbox" class="h-4 w-4 accent-[#C8102E]" /> Low stock only</label>
+            <button id="run-products" class="btn btn-primary">Show products</button>
+          </div>
+          <div id="products-result" class="mt-5" aria-live="polite"></div>
+        </section>
+
+        <section id="panel-search" data-panel="search" role="tabpanel" hidden class="rounded-b-xl rounded-tr-xl border-[1.5px] border-t-0 border-kraft bg-white p-5">
+          <p class="mb-4 text-sm text-[#6B5236]">Look up one record. SKUs ignore case. The weight search is a binary search over products sorted by weight.</p>
+          <div class="grid gap-4 lg:grid-cols-3">
+            <form id="product-search-form" class="flex items-end gap-2"><label class="label flex-1">Product SKU<input id="sku-query" class="field font-mono" placeholder="SHOE-BLK-42" /></label><button class="btn btn-quiet" type="submit">Find</button></form>
+            <form id="shipment-search-form" class="flex items-end gap-2"><label class="label flex-1">Shipment ID<input id="shipment-query" class="field font-mono" placeholder="SH-2024-8821" /></label><button class="btn btn-quiet" type="submit">Find</button></form>
+            <form id="weight-search-form" class="flex items-end gap-2"><label class="label flex-1">Weight (kg)<input id="weight-query" type="number" min="0.01" step="any" class="field font-mono" placeholder="0.8" /></label><button class="btn btn-quiet" type="submit">Find</button></form>
+          </div>
+          <div id="search-result" class="mt-5" aria-live="polite"></div>
+        </section>
+
+        <section id="panel-carriers" data-panel="carriers" role="tabpanel" hidden class="rounded-b-xl rounded-tr-xl border-[1.5px] border-t-0 border-kraft bg-white p-5">
+          <p class="mb-4 text-sm text-[#6B5236]">Score and price every carrier for a shipment. Carriers scoring under 50 are ruled out, and the cheapest of the rest wins.</p>
+          <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-[2fr_2fr_auto_auto] lg:items-end">
+            <label class="label">Shipment<select id="calc-shipment" class="field"></select></label>
+            <label class="label">Product<select id="calc-product" class="field"></select></label>
+            <button id="run-carriers" class="btn btn-primary">Compare carriers</button>
+            <button id="list-carriers" class="btn btn-quiet" type="button">List all carriers</button>
+          </div>
+          <div id="carrier-result" class="mt-5" aria-live="polite"></div>
+        </section>
+
+        <section id="panel-reports" data-panel="reports" role="tabpanel" hidden class="rounded-b-xl rounded-tr-xl border-[1.5px] border-t-0 border-kraft bg-white p-5">
+          <p class="mb-4 text-sm text-[#6B5236]">Totals over all products and shipments.</p>
+          <div class="flex flex-wrap items-end gap-2">
+            <button data-report="category-counts" class="btn btn-quiet">Products by category</button>
+            <button data-report="inventory-value" class="btn btn-quiet">Inventory value</button>
+            <button data-report="shipment-distance" class="btn btn-quiet">Distance range</button>
+            <button data-report="shipment-status" class="btn btn-quiet">Shipments by status</button>
+            <form id="top-carriers-form" class="flex items-end gap-2 lg:ml-auto"><label class="label">Top carriers<input id="top-n" type="number" min="1" max="10" value="3" class="field w-20 font-mono" /></label><button class="btn btn-quiet" type="submit">Rank</button></form>
+          </div>
+          <div id="report-result" class="mt-5" aria-live="polite"></div>
+        </section>
+
+        <section id="panel-validation" data-panel="validation" role="tabpanel" hidden class="rounded-b-xl rounded-tr-xl border-[1.5px] border-t-0 border-kraft bg-white p-5">
+          <p class="mb-4 text-sm text-[#6B5236]">Check a stored record against the business rules, or paste a JSON record to see which rules it breaks.</p>
+          <div class="grid gap-4 sm:grid-cols-[180px_1fr_auto] sm:items-end">
+            <label class="label">Record type<select id="validation-type" class="field"><option value="product">Product</option><option value="shipment">Shipment</option><option value="carrier">Carrier</option></select></label>
+            <label class="label">Stored record<select id="validation-record" class="field"></select></label>
+            <button id="run-validation" class="btn btn-primary">Validate</button>
+          </div>
+          <label class="label mt-4 block">Or paste JSON (used instead of the stored record)
+            <textarea id="validation-json" rows="3" spellcheck="false" class="field font-mono text-xs" placeholder='{"id":"CAR-X","onTimeRate":120}'></textarea>
+          </label>
+          <div id="validation-result" class="mt-5" aria-live="polite"></div>
+        </section>
+      </main>
+
+      <aside class="flex max-h-[calc(100vh-3rem)] flex-col self-start rounded-xl bg-ink text-cream xl:sticky xl:top-6" aria-label="Activity">
+        <div class="border-b border-kraft/40 px-4 py-3">
+          <h2 class="wide text-base font-bold">Activity</h2>
+          <p class="text-xs text-kraft">Everything run here or in the CLI, newest first</p>
+        </div>
+        <ol id="activity" class="min-h-[120px] flex-1 overflow-y-auto px-2 py-2 text-sm" aria-live="polite"></ol>
+      </aside>
+    </div>
+
+    <script type="module">
+      // Every action on this page becomes the same command text the CLI uses.
+      // Online (served by `npm start`): commands go to the sync hub, which broadcasts each
+      // result to every open page and CLI, so all views show the same activity.
+      // Offline (plain static server): commands run in this tab through the same TS code.
+      const $ = (selector) => document.querySelector(selector);
+      const PANEL_SELECTORS = { inventory: '#products-result', search: '#search-result', reports: '#report-result', carriers: '#carrier-result', validation: '#validation-result' };
+      const clientId = `web-${Math.random().toString(36).slice(2, 10)}`;
+      let mode = 'connecting';
+      let localRun = null;
+      let dataset = { products: [], carriers: [], shipments: [] };
+
+      // ---------- small helpers ----------
+      function escapeHtml(text) {
+        return String(text).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
+      }
+      const money = (value) => `$${Number(value).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      const mono = (text) => `<span class="whitespace-nowrap font-mono">${escapeHtml(text)}</span>`;
+
+      // Same quoting rules as src/commands/tokenize.ts joinTokens.
+      function quote(token) {
+        const text = String(token);
+        return text !== '' && /^[^\s"'\\]+$/.test(text) ? text : `"${text.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
+      }
+      const command = (...tokens) => tokens.filter((token) => token !== null && token !== undefined).map(quote).join(' ');
+
+      function setStatus(message, tone) {
+        const dots = { ok: 'bg-signal', warn: 'bg-kraft', error: 'bg-stamp' };
+        const status = $('#status');
+        status.className = `inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-semibold ${tone === 'ok' ? 'border-signal/60 text-signal' : tone === 'error' ? 'border-stamp text-white' : 'border-kraft/50 text-cream'}`;
+        status.innerHTML = `<span class="h-2 w-2 rounded-full ${dots[tone]}"></span>${escapeHtml(message)}`;
+      }
+
+      // ---------- tabs ----------
+      function selectTab(panel, { focus = false } = {}) {
+        document.querySelectorAll('[data-tab]').forEach((tab) => {
+          const active = tab.dataset.tab === panel;
+          tab.setAttribute('aria-selected', String(active));
+          tab.tabIndex = active ? 0 : -1;
+          if (active) tab.classList.remove('updated');
+          if (active && focus) tab.focus();
+        });
+        document.querySelectorAll('[data-panel]').forEach((section) => { section.hidden = section.dataset.panel !== panel; });
+      }
+      const activeTab = () => $('[data-tab][aria-selected="true"]').dataset.tab;
+
+      // ---------- result renderers (mirror src/cli/format.ts) ----------
+      const PRODUCT_STATUS = { 'Active': 'bg-paper text-ink', 'Low stock': 'bg-signal text-ink', 'Out of stock': 'bg-stamp text-white', 'Discontinued': 'bg-ink/10 text-ink/60 line-through' };
+      const SHIPMENT_STATUS = { 'Pending': 'bg-paper text-ink', 'Assigned': 'bg-kraft/30 text-ink', 'In transit': 'bg-signal text-ink', 'Delivered': 'bg-ink text-cream', 'Failed': 'bg-stamp text-white' };
+      const badge = (text, styles) => `<span class="badge ${styles[text] ?? 'bg-paper'}">${escapeHtml(text)}</span>`;
+      const empty = (text) => `<p class="rounded-lg border border-dashed border-kraft px-4 py-6 text-center text-sm text-[#6B5236]">${escapeHtml(text)}</p>`;
+
+      function table(headers, rows, rowClass = () => '') {
+        const head = headers.map(([label, num]) => `<th class="${num ? 'num' : ''}">${escapeHtml(label)}</th>`).join('');
+        const body = rows.map((cells, i) => `<tr class="${rowClass(i)}">${cells.map(([html, num]) => `<td class="${num ? 'num' : ''}">${html}</td>`).join('')}</tr>`).join('');
+        return `<div class="overflow-x-auto"><table class="grid-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
+      }
+
+      function pairs(entries) {
+        return `<dl class="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1.5 text-sm">${entries.map(([key, value]) => `<dt class="text-[#6B5236]">${escapeHtml(key)}</dt><dd>${value}</dd>`).join('')}</dl>`;
+      }
+
+      function productsTable(products) {
+        if (products.length === 0) return empty('No products match these filters.');
+        return table(
+          [['SKU'], ['Product'], ['Category'], ['Warehouse'], ['Stock', true], ['Alert at', true], ['Unit cost', true], ['Status']],
+          products.map((p) => [
+            [mono(p.sku)], [escapeHtml(p.name)], [escapeHtml(p.category)], [escapeHtml(p.warehouse)],
+            [`<span class="${p.stockQuantity <= p.minStockThreshold ? 'font-semibold text-stamp' : ''}">${p.stockQuantity}</span>`, true],
+            [String(p.minStockThreshold), true], [money(p.unitCostUSD), true], [badge(p.status, PRODUCT_STATUS)],
+          ]),
+        ) + `<p class="mt-2 text-xs text-[#6B5236]">${products.length} product${products.length === 1 ? '' : 's'}. Red stock means it is at or below its alert level.</p>`;
+      }
+
+      function carriersTable(carriers) {
+        return table(
+          [['Carrier'], ['Countries'], ['On time', true], ['Days', true], ['Max kg', true], ['Fragile'], ['Priorities']],
+          carriers.map((c) => [
+            [`${escapeHtml(c.name)}<br><span class="font-mono text-xs text-[#6B5236]">${escapeHtml(c.id)}</span>`], [escapeHtml(c.operatesIn.join(', '))],
+            [`${c.onTimeRate}%`, true], [String(c.avgDeliveryDays), true], [String(c.maxWeightKg), true],
+            [c.handlesFragile ? 'Yes' : 'No'], [escapeHtml(c.acceptsPriority.join(', '))],
+          ]),
+        );
+      }
+
+      function productDetails(p) {
+        return pairs([
+          ['SKU', mono(p.sku)], ['Name', escapeHtml(p.name)], ['Category', escapeHtml(p.category)], ['Warehouse', escapeHtml(p.warehouse)],
+          ['Stock', `${p.stockQuantity} <span class="text-[#6B5236]">(alert at ${p.minStockThreshold})</span>`], ['Weight', `${p.weightKg} kg`],
+          ['Size', `${p.dimensions.lengthCm} × ${p.dimensions.widthCm} × ${p.dimensions.heightCm} cm`], ['Unit cost', money(p.unitCostUSD)],
+          ['Fragile', p.isFragile ? 'Yes' : 'No'], ['Status', badge(p.status, PRODUCT_STATUS)],
+        ]);
+      }
+
+      function shipmentDetails(s) {
+        const d = s.destination;
+        return pairs([
+          ['ID', mono(s.id)], ['Product', `${mono(s.sku)} × ${s.quantity}`], ['Route', escapeHtml(`${s.origin} to ${d.city}, ${d.country} ${d.postalCode}`)],
+          ['Distance', `${d.distanceKm} km`], ['Priority', escapeHtml(s.priority)], ['Declared value', money(s.declaredValueUSD)],
+          ['Carrier', s.carrier ? escapeHtml(s.carrier) : '<span class="text-[#6B5236]">Not assigned</span>'], ['Status', badge(s.status, SHIPMENT_STATUS)],
+          ['Created', escapeHtml(String(s.createdAt).slice(0, 10))],
+        ]);
+      }
+
+      function renderSearch(result) {
+        const data = result.data;
+        const kind = result.input.trim().split(/\s+/)[1]?.toLowerCase();
+        if (kind === 'weight') {
+          const weights = data.sortedWeightsKg.map((w, i) => `<span class="rounded px-1.5 py-0.5 font-mono text-xs ${i === data.index ? 'bg-signal font-semibold' : 'bg-paper'}">${w}</span>`).join(' ');
+          const found = data.product ? `<p class="mb-3 text-sm">Found at position ${data.index} of the weight-sorted list.</p>${productDetails(data.product)}` : empty(`No product weighs exactly ${data.weightKg} kg.`);
+          return `${found}<p class="mb-1 mt-4 text-xs text-[#6B5236]">Weights the binary search looked through (kg):</p><div class="flex flex-wrap gap-1">${weights}</div>`;
+        }
+        if (data === null) return empty(kind === 'shipment' ? 'No shipment has that ID. IDs look like SH-2024-8821.' : 'No product has that SKU.');
+        return kind === 'shipment' ? shipmentDetails(data) : productDetails(data);
+      }
+
+      function renderCompare(data) {
+        const rows = [...data.comparisons].sort((a, b) => b.score - a.score);
+        const best = data.best;
+        const verdict = best
+          ? `<div class="mb-4 flex flex-wrap items-baseline gap-x-4 gap-y-1 rounded-lg bg-ink px-4 py-3 text-cream"><span class="text-sm text-kraft">Best carrier</span><span class="wide text-xl font-extrabold text-signal">${escapeHtml(best.carrier)}</span><span class="font-mono text-sm">${money(best.cost)}, score ${best.score}</span></div>`
+          : `<div class="mb-4 rounded-lg bg-stamp px-4 py-3 text-white">No carrier qualifies: every one scored under 50.</div>`;
+        const bar = (score, ok) => `<span class="inline-block h-2 w-24 rounded bg-paper align-middle"><span class="block h-2 rounded ${ok ? 'bg-ink' : 'bg-kraft'}" style="width:${Math.min(100, score)}%"></span></span>`;
+        return verdict + table(
+          [['Carrier'], ['Score', true], [''], ['Cost', true], ['Qualifies']],
+          rows.map((c) => [
+            [`${escapeHtml(c.carrier)} <span class="font-mono text-xs text-[#6B5236]">${escapeHtml(c.carrierId)}</span>`],
+            [String(c.score), true], [bar(c.score, c.suitable)], [money(c.cost), true],
+            [c.suitable ? 'Yes' : '<span class="text-stamp">No, under 50</span>'],
+          ]),
+          (i) => (best && rows[i].carrierId === best.carrierId ? 'win' : ''),
+        ) + `<p class="mt-2 text-xs text-[#6B5236]">Shipment ${mono(data.shipmentId)}, product ${mono(data.productSku)}. The highlighted row wins.</p>`;
+      }
+
+      function figure(value, caption) {
+        return `<div class="rounded-lg bg-paper px-5 py-4"><p class="wide font-mono text-4xl font-semibold tracking-tight">${escapeHtml(value)}</p><p class="mt-1 text-sm text-[#6B5236]">${escapeHtml(caption)}</p></div>`;
+      }
+
+      function bars(entries, unit) {
+        const max = Math.max(1, ...entries.map(([, n]) => n));
+        return `<div class="space-y-2">${entries.map(([label, n]) => `<div class="grid grid-cols-[120px_1fr_auto] items-center gap-3 text-sm"><span>${escapeHtml(label)}</span><span class="h-3 rounded bg-paper"><span class="block h-3 rounded bg-ink" style="width:${(n / max) * 100}%"></span></span><span class="w-24 text-right font-mono">${n} ${unit(n)}</span></div>`).join('')}</div>`;
+      }
+
+      function renderReport(data) {
+        if (Array.isArray(data)) {
+          if (data.length === 0) return empty('No shipment has a carrier yet.');
+          return bars(data.map((e, i) => [`${i + 1}. ${e.carrier}`, e.count]), (n) => (n === 1 ? 'shipment' : 'shipments'));
+        }
+        if ('totalValueUSD' in data) return figure(money(data.totalValueUSD), 'Stock on hand × unit cost, across both warehouses');
+        if ('averageDistanceKm' in data) {
+          const route = (s) => (s ? `${s.id}, ${s.origin} to ${s.destination.city}` : 'No shipments');
+          return `<div class="grid gap-3 sm:grid-cols-3">
+            ${figure(data.shortest ? `${data.shortest.destination.distanceKm} km` : '–', `Shortest: ${route(data.shortest)}`)}
+            ${figure(`${data.averageDistanceKm} km`, 'Average per shipment')}
+            ${figure(data.longest ? `${data.longest.destination.distanceKm} km` : '–', `Longest: ${route(data.longest)}`)}
+          </div>`;
+        }
+        const values = Object.values(data);
+        if (values.every(Array.isArray)) {
+          return `<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">${Object.entries(data).map(([status, group]) => `<div class="rounded-lg border border-kraft/60 p-3"><div class="mb-2 flex items-center justify-between">${badge(status, SHIPMENT_STATUS)}<span class="font-mono text-lg font-semibold">${group.length}</span></div><ul class="space-y-0.5 font-mono text-xs text-[#6B5236]">${group.map((s) => `<li>${escapeHtml(s.id)}</li>`).join('') || '<li>None</li>'}</ul></div>`).join('')}</div>`;
+        }
+        return bars(Object.entries(data), (n) => (n === 1 ? 'product' : 'products'));
+      }
+
+      function renderValidation(data) {
+        if (data.valid) return `<p class="rounded-lg bg-ink px-4 py-3 text-cream"><span class="font-bold text-signal">Valid.</span> It passes every business rule.</p>`;
+        return `<div class="rounded-lg border-[1.5px] border-stamp p-4"><p class="mb-2 font-bold text-stamp">Breaks ${data.errors.length} rule${data.errors.length === 1 ? '' : 's'}</p><ul class="list-disc space-y-1 pl-5 font-mono text-sm">${data.errors.map((e) => `<li>${escapeHtml(e)}</li>`).join('')}</ul></div>`;
+      }
+
+      function renderBody(result) {
+        switch (result.command) {
+          case 'inventory': return productsTable(result.data);
+          case 'carriers': return carriersTable(result.data);
+          case 'search': return renderSearch(result);
+          case 'compare': return renderCompare(result.data);
+          case 'report': return renderReport(result.data);
+          case 'validate': return renderValidation(result.data);
+          default: return `<pre class="overflow-auto text-xs">${escapeHtml(JSON.stringify(result.data, null, 2))}</pre>`;
+        }
+      }
+
+      function whoRan(event) {
+        if (event.source === 'cli') return 'from CLI';
+        return event.clientId === clientId ? 'from this page' : 'from another tab';
+      }
+
+      function renderPanel(event) {
+        const { result } = event;
+        const selector = PANEL_SELECTORS[result.panel];
+        const time = new Date(event.at).toLocaleTimeString();
+        const body = result.ok ? renderBody(result) : `<p class="rounded-lg bg-stamp px-4 py-3 text-sm text-white">${escapeHtml(result.error)}</p>`;
+        const source = event.source === 'cli' ? 'bg-signal text-ink' : 'bg-paper text-ink';
+        $(selector).innerHTML = `<div class="result rounded-lg">
+          <div class="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-[#EEDFC4] pb-2">
+            <h3 class="font-bold">${escapeHtml(result.ok ? result.title : 'Command failed')}</h3>
+            <code class="font-mono text-xs text-[#6B5236]">${escapeHtml(result.input)}</code>
+            <span class="ml-auto badge ${source}">${whoRan(event)}</span><span class="font-mono text-xs text-[#6B5236]">${escapeHtml(time)}</span>
+          </div>${body}</div>`;
+      }
+
+      function placeholders() {
+        $('#products-result').innerHTML = empty('Choose filters and press Show products, or try quick pick 1.');
+        $('#search-result').innerHTML = empty('Enter a SKU, a shipment ID or a weight.');
+        $('#carrier-result').innerHTML = empty('Pick a shipment and press Compare carriers, or try quick pick 3.');
+        $('#report-result').innerHTML = empty('Choose a report above, or try quick picks 4 and 5.');
+        $('#validation-result').innerHTML = empty('Pick a record or paste JSON, then press Validate.');
+      }
+
+      // ---------- events ----------
+      function addActivity(event) {
+        const { result } = event;
+        const item = document.createElement('li');
+        item.className = `activity-item rounded-lg px-2 py-2`;
+        const tag = event.source === 'cli'
+          ? '<span class="badge bg-signal text-ink">CLI</span>'
+          : '<span class="badge border border-kraft/60 text-cream">Page</span>';
+        item.innerHTML = `<div class="flex items-center gap-2">${tag}<code class="min-w-0 flex-1 truncate font-mono text-xs">${escapeHtml(result.input || '(blank)')}</code><span class="font-mono text-[11px] text-kraft">${escapeHtml(new Date(event.at).toLocaleTimeString())}</span></div>
+          <p class="mt-0.5 truncate pl-1 text-xs ${result.ok ? 'text-kraft' : 'text-[#FF8A8A]'}">${escapeHtml(result.ok ? result.title : result.error)}</p>`;
+        $('#activity').prepend(item);
+        while ($('#activity').children.length > 50) $('#activity').lastElementChild.remove();
+      }
+
+      // live = arrived just now (switch to its tab and highlight it); otherwise a history replay.
+      function showEvent(event, { live = true } = {}) {
+        const { result } = event;
+        if (result.panel && PANEL_SELECTORS[result.panel]) {
+          renderPanel(event);
+          if (live) selectTab(result.panel);
+          else if (result.panel !== activeTab()) $(`[data-tab="${result.panel}"]`).classList.add('updated');
+        } else if (!result.ok && event.clientId === clientId) {
+          showCommandError(result.error);
+        }
+        addActivity(event);
+      }
+
+      function showCommandError(message) {
+        const box = $('#command-error');
+        box.textContent = message;
+        box.classList.toggle('hidden', !message);
+      }
+
+      async function run(input) {
+        showCommandError('');
+        if (mode === 'online') {
+          try {
+            const response = await fetch('/api/run', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ input, source: 'web', clientId }) });
+            if (!response.ok) throw new Error((await response.json()).error ?? `Sync hub answered ${response.status}`);
+            return; // The result arrives through the event stream, like every other client's.
+          } catch (error) {
+            showCommandError(`Could not reach the sync hub: ${error.message}. Is npm start still running?`);
+            return;
+          }
+        }
+        if (!localRun) return showCommandError('Still loading, try again in a moment.');
+        showEvent({ id: 0, source: 'web', clientId, at: new Date().toISOString(), result: localRun(input, dataset) });
+      }
+
+      function fillSelects() {
+        const { products, carriers, shipments } = dataset;
+        $('#product-count').textContent = products.length;
+        $('#shipment-count').textContent = shipments.length;
+        $('#carrier-count').textContent = carriers.length;
+        $('#calc-shipment').innerHTML = shipments.map((s) => `<option value="${escapeHtml(s.id)}">${escapeHtml(`${s.id}, ${s.destination.city}, ${s.priority}`)}</option>`).join('');
+        $('#calc-product').innerHTML = `<option value="">The shipment's own product</option>` + products.map((p) => `<option value="${escapeHtml(p.sku)}">${escapeHtml(`${p.sku}, ${p.name}`)}</option>`).join('');
+        fillValidationRecords();
+      }
+
+      function fillValidationRecords() {
+        const type = $('#validation-type').value;
+        const records = type === 'product' ? dataset.products.map((p) => [p.sku, p.name])
+          : type === 'shipment' ? dataset.shipments.map((s) => [s.id, `${s.destination.city}, ${s.status}`])
+          : dataset.carriers.map((c) => [c.id, c.name]);
+        $('#validation-record').innerHTML = records.map(([id, label]) => `<option value="${escapeHtml(id)}">${escapeHtml(`${id}, ${label}`)}</option>`).join('');
+      }
+
+      function bindEvents() {
+        const tabs = [...document.querySelectorAll('[data-tab]')];
+        tabs.forEach((tab, i) => {
+          tab.addEventListener('click', () => selectTab(tab.dataset.tab));
+          tab.addEventListener('keydown', (event) => {
+            const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+            if (step) selectTab(tabs[(i + step + tabs.length) % tabs.length].dataset.tab, { focus: true });
+          });
+        });
+
+        $('#command-form').addEventListener('submit', (event) => {
+          event.preventDefault();
+          const input = $('#command-input').value.trim();
+          if (input) run(input);
+        });
+        document.querySelectorAll('[data-pick]').forEach((button) => button.addEventListener('click', () => {
+          $('#command-input').value = button.dataset.pick;
+          run(button.dataset.pick);
+        }));
+
+        $('#run-products').addEventListener('click', () => {
+          const warehouse = $('#warehouse-filter').value;
+          const category = $('#category-filter').value;
+          const sort = $('#stock-sort').value;
+          const minPrice = $('#min-price').value.trim();
+          const maxPrice = $('#max-price').value.trim();
+          run(command('inventory',
+            ...(warehouse ? ['--warehouse', warehouse] : []),
+            ...(category ? ['--category', category] : []),
+            ...($('#low-stock-only').checked ? ['--low-stock'] : []),
+            ...(minPrice ? ['--min-price', minPrice] : []),
+            ...(maxPrice ? ['--max-price', maxPrice] : []),
+            ...(sort ? ['--sort', sort] : [])));
+        });
+
+        $('#product-search-form').addEventListener('submit', (event) => { event.preventDefault(); run(command('search', 'sku', $('#sku-query').value.trim())); });
+        $('#shipment-search-form').addEventListener('submit', (event) => { event.preventDefault(); run(command('search', 'shipment', $('#shipment-query').value.trim())); });
+        $('#weight-search-form').addEventListener('submit', (event) => { event.preventDefault(); run(command('search', 'weight', $('#weight-query').value.trim())); });
+
+        const reports = { 'category-counts': 'categories', 'inventory-value': 'value', 'shipment-distance': 'distance', 'shipment-status': 'status' };
+        document.querySelectorAll('[data-report]').forEach((button) => button.addEventListener('click', () => run(command('report', reports[button.dataset.report]))));
+        $('#top-carriers-form').addEventListener('submit', (event) => { event.preventDefault(); run(command('report', 'top', '--n', $('#top-n').value)); });
+
+        $('#run-carriers').addEventListener('click', () => {
+          const product = $('#calc-product').value;
+          run(command('compare', $('#calc-shipment').value, ...(product ? ['--product', product] : [])));
+        });
+        $('#list-carriers').addEventListener('click', () => run(command('carriers', '--sort', 'desc')));
+
+        $('#validation-type').addEventListener('change', fillValidationRecords);
+        $('#run-validation').addEventListener('click', () => {
+          const json = $('#validation-json').value.trim();
+          const type = $('#validation-type').value;
+          run(json ? command('validate', type, '--json', json) : command('validate', type, $('#validation-record').value));
+        });
+      }
+
+      // Minimal in-browser TypeScript loader, used only when no sync hub is running.
+      async function loadTypeScriptModule(entry) {
+        const cache = new Map();
+        async function compile(url) {
+          const absoluteUrl = new URL(url, location.href);
+          const key = absoluteUrl.href;
+          if (cache.has(key)) return cache.get(key);
+          const pending = (async () => {
+            const response = await fetch(absoluteUrl);
+            if (!response.ok) throw new Error(`Could not load ${absoluteUrl.pathname} (${response.status})`);
+            const source = await response.text();
+            const compiled = window.ts.transpileModule(source, { compilerOptions: { target: window.ts.ScriptTarget.ES2020, module: window.ts.ModuleKind.ESNext, verbatimModuleSyntax: true } }).outputText;
+            const imports = [...compiled.matchAll(/\b(from\s*)(['"])(\.\.?\/[^'"]+)\2|\b(import\s*)(['"])(\.\.?\/[^'"]+)\5/g)];
+            let rewritten = compiled;
+            for (const match of imports) {
+              const prefix = match[1] || match[4];
+              const quoteChar = match[2] || match[5];
+              const specifier = match[3] || match[6];
+              const childUrl = new URL(specifier, absoluteUrl);
+              if (!/\.tsx?$/.test(childUrl.pathname)) childUrl.pathname += '.ts';
+              const childBlob = await compile(childUrl.href);
+              rewritten = rewritten.replace(`${prefix}${quoteChar}${specifier}${quoteChar}`, `${prefix}${quoteChar}${childBlob}${quoteChar}`);
+            }
+            return URL.createObjectURL(new Blob([rewritten], { type: 'text/javascript' }));
+          })();
+          cache.set(key, pending);
+          return pending;
+        }
+        return import(await compile(entry));
+      }
+
+      async function loadState() {
+        const response = await fetch('/api/state', { cache: 'no-store' });
+        if (!response.ok) throw new Error(`state ${response.status}`);
+        return response.json();
+      }
+
+      function replayHistory(history) {
+        $('#activity').innerHTML = '';
+        placeholders();
+        history.forEach((event) => showEvent(event, { live: false }));
+        if (history.length === 0) $('#activity').innerHTML = '<li class="px-2 py-3 text-xs text-kraft">Nothing yet. Click a quick pick, or type <code class="font-mono text-cream">1</code> in the CLI.</li>';
+      }
+
+      function connectEvents() {
+        const events = new EventSource('/api/events');
+        let dropped = false;
+        events.onmessage = (message) => {
+          const placeholder = $('#activity li:not(.activity-item)');
+          if (placeholder) placeholder.remove();
+          showEvent(JSON.parse(message.data));
+        };
+        events.onerror = () => {
+          dropped = true;
+          setStatus('Reconnecting to the sync hub…', 'warn');
+        };
+        events.onopen = async () => {
+          setStatus('Synced with the CLI', 'ok');
+          if (dropped) replayHistory((await loadState()).history);
+        };
+      }
+
+      async function start() {
+        placeholders();
+        bindEvents();
+        selectTab('inventory');
+        try {
+          const state = await loadState();
+          mode = 'online';
+          dataset = state;
+          fillSelects();
+          replayHistory(state.history);
+          connectEvents();
+        } catch {
+          mode = 'offline';
+          setStatus('Offline: not synced with the CLI (run npm start)', 'warn');
+          try {
+            const [{ runCommand }, { sampleDataset }] = await Promise.all([
+              loadTypeScriptModule('./src/commands/run.ts'),
+              loadTypeScriptModule('./src/data/sample-data.ts'),
+            ]);
+            localRun = runCommand;
+            dataset = sampleDataset;
+            fillSelects();
+          } catch (error) {
+            setStatus('Unable to load the backoffice code', 'error');
+            Object.values(PANEL_SELECTORS).forEach((selector) => { $(selector).innerHTML = `<p class="rounded-lg bg-stamp px-4 py-3 text-sm text-white">Could not load: ${escapeHtml(error.message)}</p>`; });
+            console.error(error);
+          }
+        }
+      }
+
+      start();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,22 @@
+{
+  "name": "trackflow-backoffice",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "TrackFlow internal backoffice: inventory, search, carrier selection, reports and validation, with a synced web page and CLI.",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "start": "node src/sync/start.ts",
+    "cli": "node src/cli/main.ts",
+    "test": "node --test \"tests/**/*.test.ts\"",
+    "typecheck": "tsc -p tsconfig.json",
+    "check": "npm run typecheck && npm test",
+    "demo": "node src/index.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "typescript": "^7.0.2"
+  }
+}

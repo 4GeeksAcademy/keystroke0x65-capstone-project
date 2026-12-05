@@ -8,13 +8,15 @@ or run `memory.py find <keywords>` to pull just the relevant root → delta chai
 | File | Entries (root/delta/trap) | Sections | Labels | Updated |
 |---|---|---|---|---|
 | context/project-brief.md | 4 (4/0/0) | Purpose, Users, Scope, Non-goals, Constraints | trackflow, logistics, purpose, users, operations | 2026-09-17 |
-| context/architecture.md | 7 (7/0/0) | Components, Data flow, Integrations, Invariants, Repository organization, Backend direction | website, intro, folders, react, frontend | 2026-11-19 |
-| context/tech-stack.md | 5 (5/0/0) | Runtime and frameworks, Services and infrastructure, Dev environment, Commands, Repository baseline, Current implementation status | typescript, react, vite, memory-bank, commands | 2026-10-23 |
-| context/conventions.md | 4 (4/0/0) | Code style, Patterns, Testing, Workflow, Documentation, Placement | agents, conventions, rules, scope, skills | 2026-11-19 |
-| context/decisions.md | 2 (2/0/0) | Decisions, Chosen company, Initial agent direction | decision, trackflow, capstone, agent, carrier | 2026-09-17 |
-| progress.md | 8 (8/0/0) | Now, Next, Done, Known issues | next, status, website, backoffice, milestone-2 | 2026-11-19 |
+| context/architecture.md | 8 (8/0/0) | Components, Data flow, Integrations, Invariants, Repository organization, Backend direction | website, intro, backoffice, folders, react | 2026-12-05 |
+| context/tech-stack.md | 6 (6/0/0) | Runtime and frameworks, Services and infrastructure, Dev environment, Commands, Repository baseline, Current implementation status | typescript, commands, react, vite, memory-bank | 2026-12-05 |
+| context/conventions.md | 6 (6/0/0) | Code style, Patterns, Testing, Workflow, Documentation, Placement | agents, conventions, testing, node-test, tdd | 2026-12-05 |
+| context/decisions.md | 4 (4/0/0) | Decisions, Chosen company, Initial agent direction | decision, min-max, reports, mentor, backoffice | 2026-12-05 |
+| progress.md | 11 (11/0/0) | Now, Next, Done, Known issues | backoffice, status, next, milestone-2, website | 2026-12-05 |
+| experience/agent-shell.md | 1 (0/0/1) | Lessons, Traps | pkill, bash, servers | 2026-12-05 |
+| experience/node-cli.md | 1 (0/0/1) | Lessons, Traps | readline, stdin, cli | 2026-12-05 |
 | experience/performance.md | 1 (0/0/1) | Lessons, Traps | lighthouse, lcp, mobile, animation | 2026-10-23 |
 
 Also: `active-context.md` (current focus, freeform), `history/archive.md` (superseded/deleted, not loaded by default), `ops-log.jsonl` (audit trail).
 
-Batches applied: 4. Bank created: 2026-09-17.
+Batches applied: 5. Bank created: 2026-09-17.
