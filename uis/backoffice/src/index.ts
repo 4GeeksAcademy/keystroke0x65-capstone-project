@@ -1,8 +1,8 @@
-import { Product, Carrier, Shipment } from './types/models';
-import { filterProductsByCategory, filterProductsByWarehouse, sortCarriersByReliability, sortProductsByStock } from './utils/collections';
-import { findProductBySKU, findShipmentById, binarySearchProductByWeight} from './utils/search';
-import { countProductsByCategory, calculateTotalInventoryValue, calculateAverageShipmentDistance, groupShipmentsByStatus, findTopCarriers, calculateShippingCost, scoreCarrierForShipment, selectBestCarrier } from './utils/transformations';
-import { validateCarrier, validateProduct, validateShipment } from './utils/validations';
+import type { Product, Carrier, Shipment } from './types/models.ts';
+import { filterProductsByCategory, filterProductsByWarehouse, sortCarriersByReliability, sortProductsByStock } from './utils/collections.ts';
+import { findProductBySKU, findShipmentById, binarySearchProductByWeight} from './utils/search.ts';
+import { countProductsByCategory, calculateTotalInventoryValue, calculateAverageShipmentDistance, groupShipmentsByStatus, findTopCarriers, calculateShippingCost, scoreCarrierForShipment, selectBestCarrier } from './utils/transformations.ts';
+import { validateCarrier, validateProduct, validateShipment } from './utils/validations.ts';
 
 const sampleProducts: Product[] = [
   {
